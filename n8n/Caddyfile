@@ -1,0 +1,10 @@
+# Public entry point for the tunnel: only the LendLoop webhooks reach n8n.
+:8080 {
+	@lendloop path /webhook/lendloop/*
+	handle @lendloop {
+		reverse_proxy n8n:5678
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

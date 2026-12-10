@@ -1,0 +1,137 @@
+{
+  "id": "lendloopErrors01",
+  "name": "LendLoop · Automation errors",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "2b569ee0-8089-428c-ba5f-a54a23c36d27",
+      "name": "When a LendLoop workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7906093a-a9a9-4a39-8f5e-24a786000000",
+              "name": "alertEmail",
+              "value": "alerts@lendloop.test",
+              "type": "string"
+            },
+            {
+              "id": "7906093a-a9a9-4a39-8f5e-24a786000001",
+              "name": "fromEmail",
+              "value": "LendLoop <notifications@lendloop.test>",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "7906093a-a9a9-4a39-8f5e-24a786ba6bdc",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "notes": "Edit these for your setup. The docker-compose init fills them in from n8n/.env."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Tell on-call which run failed and where. The run's data (names, emails) stays in n8n.\nconst { workflow = {}, execution, trigger, alertEmail, fromEmail } = $input.first().json;\nconst error = execution?.error ?? trigger?.error ?? {};\nconst lines = [\n  `Workflow: ${workflow.name ?? 'unknown'} (${workflow.id ?? '?'})`,\n  `Failed node: ${execution?.lastNodeExecuted ?? error.node?.name ?? 'unknown'}`,\n  `Error: ${error.message ?? 'unknown'}`,\n  execution ? `Execution: ${execution.url ?? execution.id}` : 'The trigger itself failed.',\n];\nreturn [{ json: { to: alertEmail, from: fromEmail, subject: `[LendLoop] ${workflow.name ?? 'A workflow'} failed`, text: lines.join('\\n') } }];"
+      },
+      "id": "61ac0577-debd-4b21-9480-00c6981c4497",
+      "name": "Write the alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.from }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a3d5c7e9-1b2f-4e6a-8c0d-2f4b6d8e0a1c",
+      "name": "Alert on-call",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "LendLoop: SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "When a LendLoop workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Write the alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the alert": {
+      "main": [
+        [
+          {
+            "node": "Alert on-call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
